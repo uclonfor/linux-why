@@ -49,8 +49,9 @@ def render(graph: Graph, *, verbose: bool = False, color: bool = False) -> str:
         seen.add(key)
         indent = prefix + ("   " if branch == "└─ " else "│  " if branch else "")
         items: list[tuple[str, str, bool]] = []
+        rss_row = graph.detected_type == "report" and node.type == "process"
         for attr, claim in node.attributes.items():
-            if not verbose and graph.target == "ram" and node.type == "process":
+            if not verbose and rss_row:
                 continue
             if not verbose and attr in {
                 "start_time_ticks",
@@ -69,7 +70,15 @@ def render(graph: Graph, *, verbose: bool = False, color: bool = False) -> str:
             suffix = f" [{claim.confidence}]" if claim.confidence != "confirmed" else ""
             if verbose:
                 suffix = f" [{claim.confidence}; {safe(claim.source)}]"
-            items.append((safe(attr.replace("_", " ")) + ": " + safe(value) + suffix, "", False))
+            label_text = safe(attr.replace("_", " "))
+            if node.type == "report" and isinstance(claim.value, list):
+                items.append((f"{label_text}: {len(claim.value)}{suffix}", "", False))
+                items.extend(("  " + safe(str(row)), "", False) for row in claim.value)
+                continue
+            if node.type == "report" and attr == "cache_bytes":
+                label_text = "pacman cache"
+                value = f"{claim.value / 1048576:.1f} MiB"
+            items.append((label_text + ": " + safe(value) + suffix, "", False))
         items.extend((child, rel, True) for child, rel in outgoing.get(key, []))
         for index, (value, rel, is_node) in enumerate(items):
             twig = "└─ " if index == len(items) - 1 else "├─ "
