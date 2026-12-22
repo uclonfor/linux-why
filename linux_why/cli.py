@@ -8,6 +8,7 @@ from linux_why import __version__
 from linux_why.core.graph import Context
 from linux_why.core.models import Candidate
 from linux_why.core.renderer import render, safe
+from linux_why.core.reports import REPORTS, report
 from linux_why.core.resolver import resolve
 
 
@@ -30,11 +31,14 @@ def parser() -> argparse.ArgumentParser:
         prog="linux-why",
         description='Ask your Linux system "why is this here?"',
         epilog=(
+            "Reports: doctor, ram, orphans, remove PACKAGE (preview only). "
+            "Use explain TARGET to bypass report names. "
             "Prefixes: package:, file:, pid:, process:, service:, unit:, "
             "tcp:, udp:, interface:, module:"
         ),
     )
     result.add_argument("target", nargs="?", help="object to explain; omit to browse interactively")
+    result.add_argument("package", nargs="?", help="package for the read-only removal preview")
     result.add_argument("--version", action="version", version=f"linux-why {__version__}")
     result.add_argument("--json", action="store_true", help="emit the versioned graph schema")
     result.add_argument(
@@ -52,10 +56,17 @@ def parser() -> argparse.ArgumentParser:
 
 def main(argv: Sequence[str] | None = None) -> int:
     arguments = list(argv if argv is not None else sys.argv[1:])
-    if arguments[:1] == ["explain"]:
+    explicit = arguments[:1] == ["explain"]
+    if explicit:
         arguments.pop(0)
     cli = parser()
-    options = cli.parse_args(arguments)
+    options = cli.parse_intermixed_args(arguments)
+    is_report = not explicit and options.target in REPORTS
+    if is_report and options.target == "remove":
+        if not options.package:
+            cli.error("remove requires a package name")
+    elif options.package is not None:
+        cli.error("unexpected second argument")
     if not 0 <= options.depth <= 10:
         cli.error("--depth must be between 0 and 10")
     if options.target is None:
@@ -85,9 +96,10 @@ def main(argv: Sequence[str] | None = None) -> int:
             print("linux-why: interactive mode unavailable: " + safe(str(exc)), file=sys.stderr)
             return 3
         return 0
-    ctx = Context(options.target, options.depth)
+    target = f"remove {options.package}" if options.package else options.target
+    ctx = Context(target, options.depth)
     try:
-        code = resolve(ctx)
+        code = report(ctx, options.target, options.package or "") if is_report else resolve(ctx)
         if ctx.graph.candidates and not options.json and interactive_terminal():
             selected = choose_candidate(ctx.graph.candidates)
             if selected is None:

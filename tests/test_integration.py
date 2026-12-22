@@ -7,6 +7,7 @@ import pytest
 
 from linux_why.backends import procfs
 from linux_why.core.graph import Context
+from linux_why.core.reports import report
 from linux_why.utils.fs import FS
 
 pytestmark = [
@@ -48,6 +49,21 @@ def test_real_local_listener():
 def test_real_arch_package():
     ctx = Context("package:pacman", depth=0)
     if ctx.packages.name != "pacman" or not ctx.runner.which("pacman"):
+        if os.environ.get("LINUX_WHY_REQUIRE_ARCH") == "1":
+            pytest.fail("Arch CI requires the pacman backend and binary")
         pytest.skip("requires Arch and pacman")
     node = ctx.expand("package", "pacman")
     assert node and node.attributes["package_manager"].value == "pacman"
+    assert node.attributes["description"].value
+    assert node.attributes["installed_size"].value
+    assert node.attributes["install_reason"].value in {"explicit", "dependency"}
+    assert ctx.packages.owner("/usr/bin/pacman") == ["pacman"]
+    assert not ctx.graph.partial, ctx.graph.warnings
+
+    preview = Context("remove pacman")
+    assert report(preview, "remove", "pacman") == 0, preview.graph.warnings
+    assert "direct_dependents" in preview.graph.nodes["report:remove"].attributes
+    orphans = Context("orphans")
+    assert report(orphans, "orphans") == 0, orphans.graph.warnings
+    attrs = orphans.graph.nodes["report:orphans"].attributes
+    assert attrs["orphan_count"].value == len(attrs["packages"].value)

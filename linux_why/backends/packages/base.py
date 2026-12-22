@@ -12,6 +12,8 @@ class Package:
     evidence: str = ""
     warnings: list[str] = field(default_factory=list)
     log_event: str | None = None
+    description: str | None = None
+    installed_size: str | None = None
 
 
 class PackageBackend:

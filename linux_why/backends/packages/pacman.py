@@ -60,6 +60,8 @@ class Pacman(PackageBackend):
             [] if required == "None" else required.split(),
             data.get("Install Date"),
             "pacman -Qi",
+            description=data.get("Description"),
+            installed_size=data.get("Installed Size"),
         )
         if "Required By" not in data or reason == "unknown":
             pkg.warnings.append("pacman did not provide complete dependency metadata")
