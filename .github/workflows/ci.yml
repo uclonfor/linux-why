@@ -27,3 +27,21 @@ jobs:
           done
       - run: linux-why --help
       - run: why --help
+
+  arch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Test live pacman queries with and without expac
+        run: |
+          docker run --rm -v "$PWD:/src:ro" -w /src \
+            -e LINUX_WHY_REQUIRE_ARCH=1 -e PYTHONDONTWRITEBYTECODE=1 \
+            archlinux:base bash -euc '
+              pacman -Syu --noconfirm --needed python-pytest
+              test ! -x /usr/bin/expac
+              python -m pytest -p no:cacheprovider -q tests/test_integration.py::test_real_arch_package
+              pacman -S --noconfirm --needed expac
+              command -v expac
+              python -m pytest -p no:cacheprovider -q tests/test_integration.py::test_real_arch_package
+            '

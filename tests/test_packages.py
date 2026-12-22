@@ -7,6 +7,9 @@ from linux_why.utils.platform import package_backend
 
 INFO = """Name            : libxcrypt-compat
 Version         : 4.4.38-1
+Description     : Compatibility library: legacy
+                  password hashes
+Installed Size  : 123.45 KiB
 Required By     : spotify
                   another-app
 Install Date    : Wed 09 Sep 2026 10:00:00 AM UTC
@@ -30,6 +33,16 @@ def test_pacman(fs):
     assert len(runner.calls) == 1
 
 
+def test_pacman_details(fs):
+    runner = FakeRunner({("pacman", "-Qi", "--", "libxcrypt-compat"): Result(0, INFO)})
+    ctx = Context("package:libxcrypt-compat", depth=0, fs=fs, runner=runner)
+    node = ctx.expand("package", "libxcrypt-compat")
+    assert node.attributes["description"].value == "Compatibility library: legacy password hashes"
+    assert node.attributes["installed_size"].value == "123.45 KiB"
+    assert node.attributes["installed_size"].source == "pacman -Qi"
+    assert len(runner.calls) == 1
+
+
 def test_fields_with_colon():
     assert (
         fields("URL             : https://example.org:8080\n")["URL"] == "https://example.org:8080"
@@ -40,6 +53,8 @@ def test_reverse_tree_and_cycle(fs):
     backend = FakePackages({"a": pkg("a", ["b"]), "b": pkg("b", ["a"], "explicit")})
     ctx = Context("a", packages=backend, fs=fs, runner=FakeRunner())
     ctx.expand("package", "a")
+    assert "description" not in ctx.graph.nodes["package:a"].attributes
+    assert "installed_size" not in ctx.graph.nodes["package:a"].attributes
     assert len(ctx.graph.nodes) == 2
     assert len(ctx.graph.edges) == 2
     assert {e.relation for e in ctx.graph.edges} == {"REQUIRED_BY"}

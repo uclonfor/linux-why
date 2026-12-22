@@ -141,7 +141,7 @@ with explicit prefixes to choose one. No interpretation is silently preferred.
 
 | Target | Evidence collected |
 | --- | --- |
-| Package | Version, explicit/dependency flag, current reverse dependency tree; Arch install date and recent log event |
+| Package | Version, explicit/dependency flag, current reverse dependency tree; Arch description, installed size, install date and recent log event |
 | File | Type, ownership, bounded symlink chain, directly executing processes |
 | Process/PID | Executable, argv, local UID/name, parent ancestry, cgroup unit, listening/bound sockets |
 | systemd unit | Load/active/enabled state, main PID, ExecStart, fragment, drop-ins, aliases, dependencies and triggers |
@@ -178,8 +178,12 @@ See [architecture and evidence semantics](docs/architecture.md) and
 - **Fedora/RPM, Alpine and others:** package provenance not implemented; other
   inspectors continue to operate with partial results where package data is needed.
 
-Arch behavior is covered by offline command/filesystem fixtures. A live Arch run
-is required before declaring a release validated on Arch.
+CI checks package metadata and file ownership in an Arch container with and
+without expac. A live Arch host check is still required for release validation.
+
+Run `why package:pacman --depth 0` for a compact package summary. The
+`description` and `installed_size` fields come from the same local `pacman -Qi`
+query. The size includes the unit reported by pacman and excludes dependencies.
 
 ## JSON output
 
