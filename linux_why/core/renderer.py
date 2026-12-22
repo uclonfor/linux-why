@@ -50,6 +50,8 @@ def render(graph: Graph, *, verbose: bool = False, color: bool = False) -> str:
         indent = prefix + ("   " if branch == "└─ " else "│  " if branch else "")
         items: list[tuple[str, str, bool]] = []
         for attr, claim in node.attributes.items():
+            if not verbose and graph.target == "ram" and node.type == "process":
+                continue
             if not verbose and attr in {
                 "start_time_ticks",
                 "inode",

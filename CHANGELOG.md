@@ -1,6 +1,12 @@
 # Changelog
 
-## 0.1.1 — Unreleased
+## 0.2.0 — Unreleased
+
+- Add read-only doctor, ram, orphans and remove PACKAGE reports with JSON evidence.
+- Refresh with F5 and open reports with F6–F8 in the TUI.
+- Show pacman descriptions and installed sizes. Exercise pacman in Arch CI.
+
+## 0.1.1
 
 - Added the official `why` console script, sharing the `linux-why` CLI entry point.
 

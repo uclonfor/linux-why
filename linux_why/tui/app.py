@@ -17,6 +17,7 @@ from linux_why.core.graph import Context
 from linux_why.core.inventory import CATEGORIES, Catalog, Entry, Inventory
 from linux_why.core.models import Graph
 from linux_why.core.renderer import render, safe
+from linux_why.core.reports import report
 from linux_why.core.resolver import resolve
 from linux_why.tui.logo import TAGLINE, render_logo
 
@@ -50,6 +51,10 @@ class WhyApp(App[None]):
     BINDINGS = [
         Binding("ctrl+q", "exit_app", "Quit", priority=True),
         Binding("escape", "go_back", "Back / clear", priority=True),
+        Binding("f5", "reload_view", "Refresh", priority=True),
+        Binding("f6", "summary('doctor')", "Doctor", priority=True),
+        Binding("f7", "summary('ram')", "RAM", priority=True),
+        Binding("f8", "summary('orphans')", "Orphans", priority=True),
         Binding("f2", "verbose", "Evidence", priority=True),
     ]
     CSS = """
@@ -100,7 +105,11 @@ class WhyApp(App[None]):
     def explain(self, target: str, depth: int) -> Graph:
         ctx = self.new_context()
         ctx.graph.target = target
-        resolve(ctx)
+        if target in {"report:doctor", "report:ram", "report:orphans"}:
+            ctx.graph.target = target.split(":", 1)[1]
+            report(ctx, ctx.graph.target)
+        else:
+            resolve(ctx)
         return ctx.graph
 
     def compose(self) -> ComposeResult:
@@ -150,12 +159,15 @@ class WhyApp(App[None]):
                 if self.view.graph and self.view.graph.partial
                 else ""
             )
-            self.query_one("#keys", Static).update("↑↓ Scroll  Esc Back  F2 Evidence  Ctrl+Q Quit")
+            self.query_one("#keys", Static).update(
+                "↑↓ Scroll  Esc Back  F2 Evidence  F5 Refresh  Ctrl+Q Quit"
+            )
         else:
             self.refresh_choices()
             self.query_one("#items", OptionList).focus()
             self.query_one("#keys", Static).update(
-                "↑↓ Navigate  Enter Open  Type to search  Esc Clear / back  Ctrl+Q Quit"
+                "↑↓ Navigate  Enter Open  Type to search  Esc Clear / back  Ctrl+Q Quit\n"
+                "F5 Refresh  F6 Doctor  F7 RAM  F8 Orphans"
             )
 
     def request(self, categories: list[str]) -> None:
@@ -357,6 +369,26 @@ class WhyApp(App[None]):
             self.generation += 1
             self.view = self.history.pop()
             self.show_view()
+
+    def action_summary(self, command: str) -> None:
+        self.open_target("report:" + command)
+
+    def action_reload_view(self) -> None:
+        if self.view.mode in {"result", "choices"}:
+            target = self.view.target
+            self.view = View(mode="result", target=target)
+            self.generation += 1
+            self.show_view()
+            self.resolve_target(target, self.generation)
+            return
+        if self.requested - self.loaded.keys():
+            return
+        categories = list(self.requested)
+        self.catalog = Catalog(self.catalog.factory)
+        self.requested.clear()
+        self.loaded.clear()
+        self.request(categories)
+        self.show_view()
 
     def action_verbose(self) -> None:
         if self.view.mode == "result":

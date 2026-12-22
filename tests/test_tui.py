@@ -270,3 +270,27 @@ async def test_empty_backspace_preserves_selection(app):
         await pilot.press("backspace")
         assert app.view.query == ""
         assert app.query_one(OptionList).highlighted == selected
+
+
+async def test_refresh_result_preserves_back_stack(app):
+    async with app.run_test() as pilot:
+        await pilot.press("enter")
+        await settled(app, pilot)
+        await pilot.press("enter")
+        await settled(app, pilot)
+        await pilot.press("f5")
+        await settled(app, pilot)
+        assert app.resolved_targets == ["package:acl", "package:acl"]
+        await pilot.press("escape")
+        assert app.view.mode == "browser"
+
+
+async def test_ram_shortcut(fs):
+    app = WhyApp()
+    app.new_context = lambda: Context("inventory", fs=fs, runner=FakeRunner())
+    async with app.run_test() as pilot:
+        await pilot.press("f7")
+        await settled(app, pilot)
+        assert app.view.graph.roots == ["report:ram"]
+        await pilot.press("escape")
+        assert app.view.mode == "home"

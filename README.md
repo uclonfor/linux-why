@@ -17,6 +17,19 @@ Listening/bound sockets: :5353
             └─ owned by: package: avahi
 ```
 
+## Read-only reports
+
+| Command | Scope |
+| --- | --- |
+| `why doctor` | Failed system services, broken links directly in /usr/bin and, on Arch, orphan and foreign counts plus regular file bytes in /var/cache/pacman/pkg |
+| `why ram` | Top 20 visible processes by resident memory. Follow up with `why pid:123` for a specific PID. Shared pages can appear in multiple rows. |
+| `why orphans` | Arch dependencies returned by `pacman -Qdtq`. Review manually before deciding whether to keep them. |
+| `why remove python` | Preview direct reverse dependencies and installed size from pacman. Never removes packages or simulates a full transaction. |
+
+All four support `--json` and `-v`. Missing sources yield partial results (exit 3).
+Foreign packages are absent from the local sync databases and may have multiple origins.
+Use `why explain ram` to inspect a literal target with a reserved name.
+
 ## Direct and interactive modes
 
 Run `linux-why` with a target for quick queries and scripting:
@@ -47,6 +60,8 @@ Use Ctrl+Q to quit. No mouse or Tab is needed.
 | Backspace | Remove the last search character |
 | Esc | Clear nonempty search; otherwise return to the previous view |
 | Home / End / PageUp / PageDown | Navigate lists and explanations |
+| F5 | Refresh the current result or reload cached inventories after loading finishes |
+| F6 / F7 / F8 | Open doctor / RAM / orphans |
 | F2 | Toggle evidence sources in an explanation without querying again |
 | Ctrl+Q | Quit from anywhere |
 
@@ -57,9 +72,9 @@ an arbitrary path, port expression or prefixed target, choose **Explain exact
 target** in the results; the existing detector resolves it and exposes ambiguity.
 This action does not assign a type before resolution.
 
-Inventory is fetched lazily in background workers, once per category per session.
+Inventory is fetched lazily in background workers, once per category until refresh.
 Typing filters locally; it does not invoke pacman, systemctl or scan procfs on each
-keypress. Opening a result creates a fresh provenance query. Restart the TUI to
+keypress. Opening a result creates a fresh provenance query. Press F5 to
 refresh browser snapshots. Missing commands or permissions leave available results
 usable and show diagnostics. No sudo or network requests are introduced.
 
@@ -172,7 +187,7 @@ See [architecture and evidence semantics](docs/architecture.md) and
 
 ## Supported distributions
 
-- **Arch Linux and derivatives:** primary 0.1 target; pacman dependency provenance.
+- **Arch Linux and derivatives:** primary 0.2 target; pacman dependency provenance.
 - **Debian/Ubuntu:** basic dpkg ownership/version only. Package results explicitly
   report missing install-reason/reverse-dependency support and return exit 3.
 - **Fedora/RPM, Alpine and others:** package provenance not implemented; other
@@ -201,7 +216,7 @@ query. The size includes the unit reported by pacman and excludes dependencies.
   "warnings": [],
   "partial": false,
   "candidates": [],
-  "metadata": {"platform": "arch", "version": "0.1.1"}
+  "metadata": {"platform": "arch", "version": "0.2.0"}
 }
 ```
 
@@ -257,7 +272,7 @@ boundaries limit observations to the current view. Colors require a TTY and resp
 - Only the current network namespace is inspected. UDP has no TCP-style LISTEN;
   only unconnected bound UDP sockets are included. A file descriptor holder need
   not be the process that originally opened the socket.
-- Interface names do not prove a creator. 0.1 reports no guessed Docker/VM/VPN
+- Interface names do not prove a creator. 0.2 reports no guessed Docker/VM/VPN
   manager. Historical interface creators generally cannot be recovered from sysfs.
 - User-manager systemd units are recorded as cgroup membership but are not queried
   over a user bus. `WantedBy` is a current unit relation, not proof of enablement
